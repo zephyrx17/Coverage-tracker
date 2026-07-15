@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050506">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Backlog Ledger — Offline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050506;
+    --panel:#0B0D12;
+    --panel-2:#111319;
+    --panel-3:#12141B80;
+    --line:#23262F;
+    --ink:#EDEBE4;
+    --ink-soft:#8B90A3;
+    --ink-faint:#5A5F70;
+    --danger:#F87171;
+    --maths:#A78BFA;
+    --physics:#2DD4BF;
+    --chem:#FF8354;
+    --eng:#FBBF24;
+    --cs:#4ADE80;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    padding-bottom:92px;
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:0 16px;}
+
+  .banner{
+    display:none;
+    background:#3A2A1A;
+    color:#F2C48A;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    padding:9px 18px;
+    text-align:center;
+    border-bottom:1px solid #5A4326;
+  }
+  .banner.show{display:block;}
+  .banner button{
+    margin-left:10px;
+    background:none;
+    border:1px solid #6B5230;
+    color:#F2C48A;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    padding:2px 9px;
+    border-radius:4px;
+    cursor:pointer;
+  }
+
+  header{
+    background:transparent;
+    padding:22px 0 6px;
+    margin-bottom:14px;
+  }
+  h1{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:26px;
+    margin:0;
+    letter-spacing:-0.01em;
+    color:var(--ink);
+  }
+
+  /* ---- cards shared ---- */
+  .progress-card, .add-chapter-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:18px 20px;
+    margin-bottom:16px;
+  }
+
+  .overall-row{display:flex;align-items:baseline;justify-content:space-between;}
+  .overall-label{font-size:12px;color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;letter-spacing:.1em;}
+  .overall-pct{font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:var(--ink);}
+  .track{height:9px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:8px;}
+  .track .fill{height:100%;background:linear-gradient(90deg,var(--maths),var(--physics));border-radius:5px;transition:width .35s ease;}
+
+  .add-chapter-title{
+    display:flex;align-items:center;gap:9px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink);
+    font-weight:600;
+    margin-bottom:16px;
+  }
+  .plus-icon{
+    width:20px;height:20px;border-radius:6px;
+    background:var(--panel-2);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;
+    font-size:14px;color:var(--ink-soft);flex-shrink:0;
+  }
+  .field-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+  .field label{
+    display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:6px;
+  }
+  .field select, .field input{
+    width:100%;
+    border:1px solid var(--line);
+    border-radius:7px;
+    padding:10px 11px;
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    background:var(--bg);
+    color:var(--ink);
+  }
+  .field select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink-soft) 50%),linear-gradient(135deg,var(--ink-soft) 50%,transparent 50%);background-position:calc(100% - 16px) center,calc(100% - 11px) center;background-size:5px 5px,5px 5px;background-repeat:no-repeat;}
+  .field input::placeholder{color:var(--ink-faint);}
+  .field select:focus, .field input:focus{outline:2px solid var(--ink-faint);outline-offset:0;border-color:transparent;}
+  .add-chapter-submit{
+    width:100%;
+    margin-top:4px;
+    background:transparent;
+    border:1.5px solid var(--cs);
+    color:var(--cs);
+    font-weight:700;
+    font-size:13.5px;
+    padding:12px;
+    border-radius:8px;
+    cursor:pointer;
+    font-family:'IBM Plex Mono',monospace;
+    letter-spacing:.02em;
+  }
+  .add-chapter-submit:hover{background:rgba(74,222,128,0.08);}
+  .add-chapter-submit:active{transform:scale(.99);}
+
+  /* ---- subject sections ---- */
+  .subject{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    margin-bottom:16px;
+    overflow:hidden;
+    box-shadow:0 2px 10px rgba(0,0,0,0.22);
+  }
+  .subject-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:15px 18px;
+    background:var(--panel-2);
+    border-left:4px solid var(--accent);
+    cursor:pointer;
+    user-select:none;
+    gap:10px;
+  }
+  .subject-name{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:18px;
+    letter-spacing:.02em;
+    text-transform:uppercase;
+    color:var(--ink);
+  }
+  .subject-pct-wrap{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .subject-pct{
+    font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:12.5px;color:var(--accent);
+    background:rgba(255,255,255,0.09);padding:4px 11px;border-radius:999px;
+  }
+  .chevron-subject{transition:transform .2s ease;color:var(--ink-soft);font-size:12px;}
+  .subject.collapsed .chevron-subject{transform:rotate(-90deg);}
+  .subject-body{padding:6px 16px 8px;}
+  .subject.collapsed .subject-body{display:none;}
+
+  .chapter-list{display:flex;flex-direction:column;}
+  .chapter{padding:13px 0;border-bottom:1px solid var(--line);}
+  .chapter:last-child{border-bottom:none;}
+  .chapter-head{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+    cursor:pointer;
+    user-select:none;
+  }
+  .chevron-btn{color:var(--ink-soft);font-size:12px;flex-shrink:0;transition:transform .2s ease;}
+  .chevron-btn.collapsed{transform:rotate(-90deg);}
+  .chapter-name{
+    flex:1;min-width:130px;
+    font-weight:700;font-size:13.5px;color:var(--ink);
+    text-transform:uppercase;letter-spacing:.02em;
+    word-break:break-word;
+  }
+  .chapter-badges{display:flex;gap:6px;flex-shrink:0;}
+  .badge{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;padding:3px 9px;border-radius:999px;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink-soft);
+  }
+  .chapter-select-box{
+    width:22px;height:22px;
+    border:1.5px solid var(--ink-faint);
+    border-radius:6px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    flex-shrink:0;
+    background:var(--bg);
+    transition:all .15s;
+  }
+  .chapter-select-box.selected{background:var(--danger);border-color:var(--danger);}
+  .chapter-select-box.selected::after{content:'✓';font-size:12px;color:#1A0E0E;font-weight:700;}
+  .chapter-inner{padding:14px 0 2px 22px;}
+
+  .section-title{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin:0 0 8px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .section-title:not(:first-child){margin-top:16px;}
+  .next-hint{color:var(--ink-faint);font-style:normal;font-size:10px;}
+
+  .chip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:10px;}
+  .chip{
+    position:relative;
+    display:flex;align-items:center;gap:8px;
+    padding:9px 10px;
+    border:1.5px solid var(--line);
+    border-radius:8px;
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:600;
+    font-size:12.5px;
+    cursor:pointer;
+    background:var(--bg);
+    color:var(--ink-soft);
+    transition:all .15s;
+    user-select:none;
+  }
+  .chip .box{
+    width:16px;height:16px;border:1.5px solid var(--ink-faint);border-radius:4px;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;transition:all .15s;
+  }
+  .chip-label{flex:1;}
+  .chip.done{color:var(--ink);border-color:var(--accent);}
+  .chip.done .box{background:var(--accent);border-color:var(--accent);}
+  .chip.done .box::after{content:'✓';font-size:10px;color:#101216;font-weight:700;}
+  .chip.selectable{border-style:dashed;}
+  .chip.selected{background:rgba(248,113,113,0.12);color:var(--danger);border-color:var(--danger);border-style:solid;}
+  .chip.selected .box{background:var(--danger);border-color:var(--danger);}
+  .chip.selected .box::after{content:'✓';font-size:10px;color:#1A0E0E;font-weight:700;}
+  .chip .chip-del{
+    position:absolute;
+    top:-7px;
+    right:-7px;
+    width:16px;height:16px;
+    border-radius:50%;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    font-size:10px;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--ink-faint);
+    opacity:0;
+    transition:opacity .15s;
+    cursor:pointer;
+  }
+  .chip:hover .chip-del{opacity:1;}
+  .chip .chip-del:hover{color:var(--danger);border-color:var(--danger);}
+  .empty-chip-row{font-size:12px;color:var(--ink-faint);font-style:italic;margin-bottom:8px;}
+
+  .count-add-row{display:flex;gap:6px;}
+  .count-add-row input{
+    width:64px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:6px 8px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;
+    background:var(--panel-2);
+    color:var(--ink);
+    text-align:center;
+  }
+  .count-add-row input::placeholder{color:var(--ink-faint);font-family:'Inter',sans-serif;}
+  .count-add-row input:focus{outline:2px solid var(--ink-faint);outline-offset:0;border-color:transparent;}
+  .count-add-row button{
+    background:var(--panel-2);
+    border:1px solid var(--accent);
+    color:var(--accent);
+    font-weight:600;
+    font-size:12px;
+    padding:0 12px;
+    border-radius:6px;
+    cursor:pointer;
+    flex:1;
+  }
+  .count-add-row button:active{transform:scale(.97);}
+
+  .empty-chapters{
+    font-size:13px;
+    color:var(--ink-faint);
+    font-style:italic;
+    padding:12px 2px 16px;
+  }
+
+  .loading{padding:60px 0;text-align:center;color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:13px;}
+
+  /* ---- bottom bar: toolbar / select / confirm ---- */
+  .bottom-bar{
+    position:fixed;
+    left:0;right:0;bottom:0;
+    background:var(--panel);
+    border-top:1px solid var(--line);
+    box-shadow:0 -6px 20px rgba(0,0,0,0.35);
+    padding:10px 16px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap:wrap;
+    z-index:50;
+  }
+  .bar-icon-btn{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--ink-soft);
+    font-size:17px;
+    width:38px;height:38px;
+    border-radius:9px;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+  .bar-icon-btn:hover{border-color:var(--danger);color:var(--danger);}
+  .bottom-backup-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:1;}
+  .ghost-btn{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--ink-soft);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    padding:8px 12px;
+    border-radius:7px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .ghost-btn:hover{border-color:var(--ink-faint);color:var(--ink);}
+
+  .delete-bar-count{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink);flex:1;min-width:180px;}
+  .delete-bar-actions{display:flex;gap:8px;flex-shrink:0;}
+  .bar-btn{
+    border:none;
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:600;
+    font-size:12.5px;
+    padding:9px 15px;
+    border-radius:7px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .bar-btn.cancel{background:var(--panel-2);color:var(--ink-soft);border:1px solid var(--line);}
+  .bar-btn.confirm{background:var(--danger);color:#1A0E0E;}
+  .bar-btn.confirm:disabled{opacity:.4;cursor:not-allowed;}
+
+  @media (max-width:380px){
+    .field-grid-2{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="banner" id="storageBanner">this browser won't save changes (private/incognito mode or storage disabled) — download a backup so you don't lose progress<button onclick="doExport()">Download backup</button></div>
+
+<header>
+  <div class="wrap">
+    <h1>Coverage Tracker</h1>
+  </div>
+</header>
+
+<div class="wrap" id="content">
+  <div class="loading">loading ledger…</div>
+</div>
+
+<input type="file" id="restoreFileInput" accept="application/json" style="display:none">
+
+<div class="bottom-bar" id="bottomBar"></div>
+
+<script>
+const SUBJECTS = [
+  {key:'maths', name:'Maths', accent:'var(--maths)'},
+  {key:'physics', name:'Physics', accent:'var(--physics)'},
+  {key:'chemistry', name:'Chemistry', accent:'var(--chem)'},
+  {key:'english', name:'English', accent:'var(--eng)'},
+  {key:'cs', name:'Computer Science', accent:'var(--cs)'}
+];
+
+const STORAGE_KEY = 'backlog-data-v3';
+let data = null;
+let storageOk = true;
+const collapsedSubjects = new Set();
+const collapsedChapters = new Set();
+
+let selectMode = false;
+let confirmingDelete = false;
+const selectedKeys = new Set();
+const selectedChapters = new Set();
+let lastAddSubject = SUBJECTS[0].key;
+
+function emptyData(){
+  const d = {};
+  SUBJECTS.forEach(s => d[s.key] = {chapters: []});
+  return d;
+}
+
+function normalizeChapter(ch){
+  if(!ch.lectures) ch.lectures = [];
+  if(!ch.dpp) ch.dpp = [];
+  return ch;
+}
+
+function showBanner(){
+  document.getElementById('storageBanner').classList.add('show');
+}
+
+function loadData(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    data = raw ? JSON.parse(raw) : emptyData();
+  }catch(e){
+    data = emptyData();
+    storageOk = false;
+    showBanner();
+  }
+  SUBJECTS.forEach(s => {
+    if(!data[s.key]) data[s.key] = {chapters: []};
+    if(!data[s.key].chapters) data[s.key].chapters = [];
+    data[s.key].chapters.forEach(normalizeChapter);
+  });
+  render();
+}
+
+function saveData(){
+  if(!storageOk) return;
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }catch(e){
+    storageOk = false;
+    showBanner();
+  }
+}
+
+function uid(){
+  return Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+}
+
+function todayStamp(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+async function doExport(){
+  const json = JSON.stringify(data, null, 2);
+  try{
+    const blob = new Blob([json], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `backlog-backup-${todayStamp()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }catch(e){
+    try{
+      await navigator.clipboard.writeText(json);
+      alert('Could not trigger a file download, so the backup was copied to your clipboard instead.');
+    }catch(e2){
+      window.prompt('Copy this backup text manually:', json);
+    }
+  }
+}
+
+function doImport(){
+  document.getElementById('restoreFileInput').click();
+}
+
+function applyImportedData(parsed){
+  SUBJECTS.forEach(s => {
+    if(!parsed[s.key]) parsed[s.key] = {chapters: []};
+    if(!parsed[s.key].chapters) parsed[s.key].chapters = [];
+    parsed[s.key].chapters.forEach(normalizeChapter);
+  });
+  data = parsed;
+  saveData();
+  render();
+}
+
+document.getElementById('restoreFileInput').addEventListener('change', function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt){
+    try{
+      const parsed = JSON.parse(evt.target.result);
+      applyImportedData(parsed);
+      alert('Restored from backup.');
+    }catch(err){
+      alert('That file doesn\'t look like a valid backup — restore cancelled.');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+});
+
+function allItemsOfChapter(ch){
+  return [...ch.lectures, ...ch.dpp];
+}
+
+function subjectPercent(key){
+  let all = [];
+  data[key].chapters.forEach(ch => { all = all.concat(allItemsOfChapter(ch)); });
+  if(all.length === 0) return 0;
+  const done = all.filter(i => i.done).length;
+  return Math.round((done/all.length)*100);
+}
+
+function overallPercent(){
+  let all = [];
+  SUBJECTS.forEach(s => {
+    data[s.key].chapters.forEach(ch => { all = all.concat(allItemsOfChapter(ch)); });
+  });
+  if(all.length === 0) return 0;
+  const done = all.filter(i => i.done).length;
+  return Math.round((done/all.length)*100);
+}
+
+function addChapter(subjectKey, name, lecCount, dppCount){
+  if(!name.trim()) return;
+  const ch = normalizeChapter({id: uid(), name: name.trim(), lectures: [], dpp: []});
+  const lc = Math.min(Math.max(parseInt(lecCount,10) || 0, 0), 100);
+  const dc = Math.min(Math.max(parseInt(dppCount,10) || 0, 0), 100);
+  for(let i=0;i<lc;i++) ch.lectures.push({id: uid(), done:false});
+  for(let i=0;i<dc;i++) ch.dpp.push({id: uid(), done:false});
+  data[subjectKey].chapters.push(ch);
+  saveData();
+  render();
+}
+
+function deleteChapter(subjectKey, chapterId){
+  data[subjectKey].chapters = data[subjectKey].chapters.filter(c => c.id !== chapterId);
+  saveData();
+  render();
+}
+
+function findChapter(subjectKey, chapterId){
+  return data[subjectKey].chapters.find(c => c.id === chapterId);
+}
+
+function addSequentialItems(subjectKey, chapterId, type, countRaw){
+  const ch = findChapter(subjectKey, chapterId);
+  if(!ch) return;
+  let count = parseInt(countRaw, 10);
+  if(isNaN(count) || count < 1) return;
+  count = Math.min(count, 100);
+  for(let i = 1; i <= count; i++){
+    ch[type].push({id: uid(), done: false});
+  }
+  saveData();
+  render();
+}
+
+function deleteItem(subjectKey, chapterId, type, itemId){
+  const ch = findChapter(subjectKey, chapterId);
+  if(!ch) return;
+  ch[type] = ch[type].filter(i => i.id !== itemId);
+  saveData();
+  render();
+}
+
+function itemKey(subjectKey, chapterId, type, itemId){
+  return subjectKey + '|' + chapterId + '|' + type + '|' + itemId;
+}
+
+function handleChipClick(subjectKey, chapterId, type, itemId){
+  if(selectMode){
+    const key = itemKey(subjectKey, chapterId, type, itemId);
+    if(selectedKeys.has(key)) selectedKeys.delete(key);
+    else selectedKeys.add(key);
+    render();
+    return;
+  }
+  const ch = findChapter(subjectKey, chapterId);
+  if(!ch) return;
+  const item = ch[type].find(i => i.id === itemId);
+  if(item){ item.done = !item.done; saveData(); render(); }
+}
+
+function toggleSelectMode(){
+  selectMode = !selectMode;
+  confirmingDelete = false;
+  if(!selectMode){ selectedKeys.clear(); selectedChapters.clear(); }
+  render();
+}
+
+function cancelSelectMode(){
+  selectMode = false;
+  confirmingDelete = false;
+  selectedKeys.clear();
+  selectedChapters.clear();
+  render();
+}
+
+function chapterSelectKey(subjectKey, chapterId){
+  return subjectKey + '|' + chapterId;
+}
+
+function isChapterSelected(subjectKey, chapterId){
+  return selectedChapters.has(chapterSelectKey(subjectKey, chapterId));
+}
+
+function toggleChapterSelect(subjectKey, chapterId){
+  const key = chapterSelectKey(subjectKey, chapterId);
+  if(selectedChapters.has(key)) selectedChapters.delete(key);
+  else selectedChapters.add(key);
+  render();
+}
+
+function selectedBreakdown(){
+  let lec = 0, dpp = 0;
+  selectedKeys.forEach(key => {
+    const type = key.split('|')[2];
+    if(type === 'lectures') lec++; else if(type === 'dpp') dpp++;
+  });
+  return {lec, dpp, chapters: selectedChapters.size};
+}
+
+function breakdownParts(){
+  const {lec, dpp, chapters} = selectedBreakdown();
+  const parts = [];
+  if(chapters) parts.push(`${chapters} chapter${chapters===1?'':'s'}`);
+  if(lec) parts.push(`${lec} lecture${lec===1?'':'s'}`);
+  if(dpp) parts.push(`${dpp} DPP${dpp===1?'':'s'}`);
+  return parts;
+}
+
+function startConfirmDelete(){
+  if(selectedKeys.size === 0 && selectedChapters.size === 0) return;
+  confirmingDelete = true;
+  render();
+}
+
+function cancelConfirmDelete(){
+  confirmingDelete = false;
+  render();
+}
+
+function confirmDeleteSelected(){
+  selectedChapters.forEach(key => {
+    const [subjectKey, chapterId] = key.split('|');
+    data[subjectKey].chapters = data[subjectKey].chapters.filter(c => c.id !== chapterId);
+  });
+  selectedKeys.forEach(key => {
+    const [subjectKey, chapterId, type, itemId] = key.split('|');
+    const ch = findChapter(subjectKey, chapterId);
+    if(ch) ch[type] = ch[type].filter(i => i.id !== itemId);
+  });
+  selectedKeys.clear();
+  selectedChapters.clear();
+  selectMode = false;
+  confirmingDelete = false;
+  saveData();
+  render();
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function toggleChapterCollapse(id){
+  if(collapsedChapters.has(id)) collapsedChapters.delete(id);
+  else collapsedChapters.add(id);
+  render();
+}
+
+function chipGrid(subjectKey, chapterId, type, items){
+  if(items.length === 0){
+    return `<div class="empty-chip-row">none added yet</div>`;
+  }
+  const prefix = type === 'lectures' ? 'L' : 'D';
+  return `<div class="chip-grid">` + items.map((i, idx) => {
+    const key = itemKey(subjectKey, chapterId, type, i.id);
+    const isSelected = selectMode && selectedKeys.has(key);
+    const classes = ['chip'];
+    if(i.done && !selectMode) classes.push('done');
+    if(selectMode) classes.push('selectable');
+    if(isSelected) classes.push('selected');
+    return `
+    <div class="${classes.join(' ')}" onclick="handleChipClick('${subjectKey}','${chapterId}','${type}','${i.id}')">
+      <span class="box"></span><span class="chip-label">${prefix}${idx + 1}</span>
+      ${selectMode ? '' : `<span class="chip-del" onclick="event.stopPropagation(); deleteItem('${subjectKey}','${chapterId}','${type}','${i.id}')">✕</span>`}
+    </div>
+  `;
+  }).join('') + `</div>`;
+}
+
+function chapterHtml(subjectKey, ch){
+  const isCollapsed = collapsedChapters.has(ch.id);
+  const lecDone = ch.lectures.filter(i => i.done).length;
+  const dppDone = ch.dpp.filter(i => i.done).length;
+  const chSelected = isChapterSelected(subjectKey, ch.id);
+  return `
+    <div class="chapter" id="chapter-${ch.id}">
+      <div class="chapter-head" onclick="toggleChapterCollapse('${ch.id}')">
+        <span class="chevron-btn ${isCollapsed ? 'collapsed' : ''}">▾</span>
+        <span class="chapter-name">${escapeHtml(ch.name)}</span>
+        <div class="chapter-badges">
+          <span class="badge">L ${lecDone}/${ch.lectures.length}</span>
+          <span class="badge">D ${dppDone}/${ch.dpp.length}</span>
+        </div>
+        ${selectMode ? `<span class="chapter-select-box ${chSelected ? 'selected' : ''}" onclick="event.stopPropagation(); toggleChapterSelect('${subjectKey}','${ch.id}')" aria-label="select whole chapter to delete" title="Select entire chapter to delete"></span>` : ''}
+      </div>
+      ${isCollapsed ? '' : `
+      <div class="chapter-inner">
+        <div class="section-title">Lectures <span class="next-hint">next: L${ch.lectures.length + 1}</span></div>
+        ${chipGrid(subjectKey, ch.id, 'lectures', ch.lectures)}
+        ${selectMode ? '' : `
+        <div class="count-add-row">
+          <input type="number" min="1" max="100" placeholder="#" id="count-${ch.id}-lectures"
+            onkeydown="if(event.key==='Enter') submitCountAdd('${subjectKey}','${ch.id}','lectures')">
+          <button onclick="submitCountAdd('${subjectKey}','${ch.id}','lectures')">Add lectures</button>
+        </div>`}
+
+        <div class="section-title">DPPs <span class="next-hint">next: D${ch.dpp.length + 1}</span></div>
+        ${chipGrid(subjectKey, ch.id, 'dpp', ch.dpp)}
+        ${selectMode ? '' : `
+        <div class="count-add-row">
+          <input type="number" min="1" max="100" placeholder="#" id="count-${ch.id}-dpp"
+            onkeydown="if(event.key==='Enter') submitCountAdd('${subjectKey}','${ch.id}','dpp')">
+          <button onclick="submitCountAdd('${subjectKey}','${ch.id}','dpp')">Add DPPs</button>
+        </div>`}
+      </div>
+      `}
+    </div>
+  `;
+}
+
+function renderBottomBar(){
+  const bar = document.getElementById('bottomBar');
+  if(!selectMode){
+    bar.innerHTML = `
+      <button class="bar-icon-btn" onclick="toggleSelectMode()" aria-label="Select items to delete" title="Select items to delete">🗑</button>
+      <div class="bottom-backup-controls">
+        <button class="ghost-btn" onclick="doExport()">Download backup</button>
+        <button class="ghost-btn" onclick="doImport()">Restore</button>
+      </div>
+    `;
+  } else if(!confirmingDelete){
+    const parts = breakdownParts();
+    const label = parts.length ? parts.join(', ') + ' selected' : 'nothing selected';
+    bar.innerHTML = `
+      <span class="delete-bar-count">${label}</span>
+      <div class="delete-bar-actions">
+        <button class="bar-btn cancel" onclick="cancelSelectMode()">Cancel</button>
+        <button class="bar-btn confirm" ${parts.length===0 ? 'disabled' : ''} onclick="startConfirmDelete()">Delete</button>
+      </div>
+    `;
+  } else {
+    const parts = breakdownParts();
+    bar.innerHTML = `
+      <span class="delete-bar-count">Delete ${parts.join(', ')}? This can't be undone.</span>
+      <div class="delete-bar-actions">
+        <button class="bar-btn cancel" onclick="cancelConfirmDelete()">No, go back</button>
+        <button class="bar-btn confirm" onclick="confirmDeleteSelected()">Yes, delete</button>
+      </div>
+    `;
+  }
+}
+
+function render(){
+  const container = document.getElementById('content');
+  const op = overallPercent();
+
+  const progressCard = `
+    <div class="progress-card">
+      <div class="overall-row">
+        <span class="overall-label">OVERALL PROGRESS</span>
+        <span class="overall-pct">${op}%</span>
+      </div>
+      <div class="track"><div class="fill" style="width:${op}%"></div></div>
+    </div>
+  `;
+
+  const addChapterCard = selectMode ? '' : `
+    <div class="add-chapter-card">
+      <div class="add-chapter-title"><span class="plus-icon">+</span> ADD CHAPTER</div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Subject</label>
+          <select id="addSubjectSelect" onchange="lastAddSubject=this.value">
+            ${SUBJECTS.map(s => `<option value="${s.key}" ${s.key===lastAddSubject?'selected':''}>${s.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Chapter name</label>
+          <input type="text" id="addChapterName" placeholder="e.g. Work &amp; Energy" onkeydown="if(event.key==='Enter') submitGlobalChapterAdd()">
+        </div>
+      </div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label>Lectures</label>
+          <input type="number" min="0" max="100" id="addChapterLectures" placeholder="0">
+        </div>
+        <div class="field">
+          <label>DPPs</label>
+          <input type="number" min="0" max="100" id="addChapterDpps" placeholder="0">
+        </div>
+      </div>
+      <button class="add-chapter-submit" onclick="submitGlobalChapterAdd()">+ Add Chapter</button>
+    </div>
+  `;
+
+  const subjectsHtml = SUBJECTS.map(s => {
+    const pct = subjectPercent(s.key);
+    const isCollapsed = collapsedSubjects.has(s.key);
+    const chapters = data[s.key].chapters;
+    return `
+    <section class="subject ${isCollapsed ? 'collapsed' : ''}" style="--accent:${s.accent}" id="card-${s.key}">
+      <div class="subject-head" onclick="toggleSubjectCollapse('${s.key}')">
+        <div class="subject-name">${s.name}</div>
+        <div class="subject-pct-wrap">
+          <span class="subject-pct">${pct}%</span>
+          <span class="chevron-subject">▾</span>
+        </div>
+      </div>
+      <div class="subject-body">
+        <div class="chapter-list">
+          ${chapters.length === 0 ? '<div class="empty-chapters">no chapters yet — add one above</div>' : chapters.map(ch => chapterHtml(s.key, ch)).join('')}
+        </div>
+      </div>
+    </section>
+    `;
+  }).join('');
+
+  container.innerHTML = progressCard + addChapterCard + subjectsHtml;
+
+  renderBottomBar();
+}
+
+function submitGlobalChapterAdd(){
+  const subjectKey = document.getElementById('addSubjectSelect').value;
+  const nameInput = document.getElementById('addChapterName');
+  const lecInput = document.getElementById('addChapterLectures');
+  const dppInput = document.getElementById('addChapterDpps');
+  if(!nameInput.value.trim()){ nameInput.focus(); return; }
+  lastAddSubject = subjectKey;
+  addChapter(subjectKey, nameInput.value, lecInput.value, dppInput.value);
+}
+
+function submitCountAdd(subjectKey, chapterId, type){
+  const input = document.getElementById(`count-${chapterId}-${type}`);
+  addSequentialItems(subjectKey, chapterId, type, input.value);
+  input.value = '';
+  input.focus();
+}
+
+function toggleSubjectCollapse(key){
+  if(collapsedSubjects.has(key)) collapsedSubjects.delete(key);
+  else collapsedSubjects.add(key);
+  render();
+}
+
+loadData();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
